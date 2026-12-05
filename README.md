@@ -1,6 +1,6 @@
 <div align="center">
 
-# Bank Campaign Insights
+# DepositReach
 
 ### Prioritize bank marketing prospects with machine learning
 
