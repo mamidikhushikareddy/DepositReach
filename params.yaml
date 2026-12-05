@@ -1,0 +1,26 @@
+data_ingestion:
+  source_path: data/source/bank-full.csv
+  download_dir: data/download/bank-marketing
+  refresh_dataset: false
+  validation_size: 0.15
+  test_size: 0.15
+  random_state: 42
+
+model_building:
+  n_estimators: 400
+  max_depth: 14
+  min_samples_leaf: 3
+  max_features: sqrt
+  class_weight: null
+  logistic_max_iter: 2000
+  logistic_class_weight: null
+  random_state: 42
+
+evaluation:
+  positive_label: "yes"
+  priority_high: 0.30
+  priority_medium: 0.12
+
+model_registration:
+  model_name: bank-campaign-random-forest
+  minimum_top_10_percent_lift: 1.0

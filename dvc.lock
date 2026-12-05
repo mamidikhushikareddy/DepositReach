@@ -1,0 +1,177 @@
+schema: '2.0'
+stages:
+  data_ingestion:
+    cmd: python src/data/data_ingestion.py
+    deps:
+    - path: params.yaml
+      hash: md5
+      md5: ad54ae4ba79d002cf65c47fad146e0f2
+      size: 561
+    - path: src/data/data_ingestion.py
+      hash: md5
+      md5: 6d6ba7778a54c88638b2900d361d26d9
+      size: 5926
+    params:
+      params.yaml:
+        data_ingestion:
+          source_path: data/source/bank-full.csv
+          download_dir: data/download/bank-marketing
+          refresh_dataset: false
+          validation_size: 0.15
+          test_size: 0.15
+          random_state: 42
+    outs:
+    - path: data/raw/test.csv
+      hash: md5
+      md5: f67f3706b070436cb12c2b3f40d543a5
+      size: 139752
+    - path: data/raw/train.csv
+      hash: md5
+      md5: 2fdcd83cee945c63162178d302c329f5
+      size: 651046
+    - path: data/raw/validation.csv
+      hash: md5
+      md5: 0a26a302dafe6b717735b60212ff97c8
+      size: 139555
+    - path: data/source/bank-full.csv
+      hash: md5
+      md5: 8d1cc2ceea5c63e650e4d314250efdd3
+      size: 918960
+  data_preprocessing:
+    cmd: python src/data/data_preprocessing.py
+    deps:
+    - path: data/raw/test.csv
+      hash: md5
+      md5: f67f3706b070436cb12c2b3f40d543a5
+      size: 139752
+    - path: data/raw/train.csv
+      hash: md5
+      md5: 2fdcd83cee945c63162178d302c329f5
+      size: 651046
+    - path: data/raw/validation.csv
+      hash: md5
+      md5: 0a26a302dafe6b717735b60212ff97c8
+      size: 139555
+    - path: src/data/data_preprocessing.py
+      hash: md5
+      md5: df0b88dde975eeb8fed65e39cc29662e
+      size: 1364
+    outs:
+    - path: data/interim/test_processed.csv
+      hash: md5
+      md5: 829ced3dc11071fd7f975c17515f7e00
+      size: 103669
+    - path: data/interim/train_processed.csv
+      hash: md5
+      md5: 96e0d3af1df4f51c7b18c071249629e6
+      size: 483059
+    - path: data/interim/validation_processed.csv
+      hash: md5
+      md5: 6dbc7a64eedc10c71ba181082ed9c625
+      size: 103572
+  model_building:
+    cmd: python src/model/model_building.py
+    deps:
+    - path: data/interim/train_processed.csv
+      hash: md5
+      md5: 96e0d3af1df4f51c7b18c071249629e6
+      size: 483059
+    - path: src/model/model_building.py
+      hash: md5
+      md5: 6f53ce492a267350edba1965543ac728
+      size: 3177
+    params:
+      params.yaml:
+        model_building:
+          n_estimators: 400
+          max_depth: 14
+          min_samples_leaf: 3
+          max_features: sqrt
+          class_weight:
+          logistic_max_iter: 2000
+          logistic_class_weight:
+          random_state: 42
+    outs:
+    - path: models/campaign_random_forest.joblib
+      hash: md5
+      md5: f9d56e63dffc9d73e459d8e6eac35614
+      size: 26806406
+  model_evaluation:
+    cmd: python src/model/model_evaluation.py
+    deps:
+    - path: data/interim/test_processed.csv
+      hash: md5
+      md5: 829ced3dc11071fd7f975c17515f7e00
+      size: 103669
+    - path: data/interim/validation_processed.csv
+      hash: md5
+      md5: 6dbc7a64eedc10c71ba181082ed9c625
+      size: 103572
+    - path: models/campaign_random_forest.joblib
+      hash: md5
+      md5: f9d56e63dffc9d73e459d8e6eac35614
+      size: 26806406
+    - path: src/model/mlflow_utils.py
+      hash: md5
+      md5: 35100f876b94eaf938aafd31ce94c07d
+      size: 1311
+    - path: src/model/model_evaluation.py
+      hash: md5
+      md5: b77ec4be16cd824238db61c8b694f08d
+      size: 12745
+    params:
+      params.yaml:
+        evaluation:
+          positive_label: yes
+          priority_high: 0.3
+          priority_medium: 0.12
+    outs:
+    - path: reports/business_impact.md
+      hash: md5
+      md5: f888177e8e90b33f5b4bd97b3265dece
+      size: 2348
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: a1f8fbfa64552e5fde4225c0f0355ffd
+      size: 22343
+    - path: reports/metrics.json
+      hash: md5
+      md5: 11c0bc59e24b14ab75a836a0e0dda1c3
+      size: 10088
+    - path: reports/model_run.json
+      hash: md5
+      md5: 9ce482c13c749461069ac18b1c4085e5
+      size: 209
+  model_registration:
+    cmd: python src/model/model_registration.py
+    deps:
+    - path: params.yaml
+      hash: md5
+      md5: ad54ae4ba79d002cf65c47fad146e0f2
+      size: 561
+    - path: reports/metrics.json
+      hash: md5
+      md5: 11c0bc59e24b14ab75a836a0e0dda1c3
+      size: 10088
+    - path: reports/model_run.json
+      hash: md5
+      md5: 9ce482c13c749461069ac18b1c4085e5
+      size: 209
+    - path: src/model/mlflow_utils.py
+      hash: md5
+      md5: 35100f876b94eaf938aafd31ce94c07d
+      size: 1311
+    - path: src/model/model_registration.py
+      hash: md5
+      md5: 98f5719d7202d96275f41dcff2581362
+      size: 2683
+    params:
+      params.yaml:
+        model_registration:
+          model_name: bank-campaign-random-forest
+          minimum_top_10_percent_lift: 1.0
+    outs:
+    - path: reports/model_registration.json
+      hash: md5
+      md5: 74e1b4d098a88d211eca868b2501be5d
+      size: 476
