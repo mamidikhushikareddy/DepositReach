@@ -1,59 +1,198 @@
 <div align="center">
 
-# DepositReach
+# 📞 DepositReach
 
-### Prioritize bank marketing prospects with machine learning
+### *Make every campaign call count.*
 
-A model-selection and campaign-planning workflow for testing whether customer-profile ranking can make better use of limited calling capacity.
+**DepositReach** helps bank campaign teams rank prospects for term-deposit outreach when calling capacity is limited. It combines a reproducible machine-learning workflow, model comparison and registration, and a dashboard for creating ranked call lists.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![scikit-learn](https://img.shields.io/badge/Model-Random_Forest-F7931E?logo=scikitlearn&logoColor=white)
-![Pipeline](https://img.shields.io/badge/Pipeline-DVC-945DD6)
-![API](https://img.shields.io/badge/API-Flask-000000?logo=flask&logoColor=white)
+<p>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/Model-Random%20Forest-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white" />
+  <img src="https://img.shields.io/badge/Pipeline-DVC-945DD6?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Tracking%20%26%20Registry-MLflow-0194E2?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Scoring%20API-Flask-000000?style=for-the-badge&logo=flask&logoColor=white" />
+  <img src="https://img.shields.io/badge/Data-Kaggle-20BEFF?style=for-the-badge&logo=kaggle&logoColor=white" />
+</p>
+
+**Business goal:** use a fixed call budget to reach more likely term-deposit subscribers.
 
 </div>
 
-## Overview
+---
 
-### The challenge
+## ✨ What DepositReach does
 
-Campaign teams cannot call every eligible client. A useful model must do more than produce a probability: it must show whether a fixed-size, model-ranked call list reaches more subscribers than a random list, and whether the more complex model is better than a simpler benchmark.
+Campaign teams cannot call every prospect. DepositReach estimates subscription likelihood from customer profile and prior-campaign history, then ranks an audience against the team's available call slots. It also measures whether that ranking reached more historical subscribers than random selection on held-out data.
 
-### The workflow
+The project is a campaign-planning decision-support tool. It does not decide customer eligibility or automate financial decisions.
 
-This project downloads the Kaggle Bank Marketing dataset, excludes fields unavailable before a new call, and creates stratified train, validation, and test splits. Because this dataset's two target classes are relatively balanced, it avoids unnecessary class weighting. It compares a Random Forest with Logistic Regression, selects and promotes the Random Forest only if it beats the simpler benchmark and random selection on validation top-decile lift, then reports final outcomes on the untouched test split. The Flask dashboard lets a campaign planner choose call capacity, review the ranked list, and export the selected list.
+## 🚀 Key features
 
-### How impact is measured
+### 📥 Dynamic Kaggle data ingestion
+Downloads the Bank Marketing dataset during the DVC pipeline, detects its target column and delimiter, and creates reproducible stratified train, validation, and test splits. The dataset itself is not included in the repository.
 
-The final test report compares actual subscribers in each top-ranked capacity slice with the expected number from random selection. It reports lift and subscriber capture alongside ROC-AUC, average precision, and Brier score. Validation is used for model selection and registry promotion; the test split is reserved for final reporting. These are retrospective outcomes, not proof that a real campaign caused more subscriptions. A controlled test on current, eligible prospects is needed to measure campaign impact.
+### 🔁 Reproducible DVC workflow
+Runs ingestion, validation and preprocessing, model training, evaluation, and registration as tracked pipeline stages.
 
-The score is decision support for campaign planning. It does not determine product eligibility or make financial decisions.
+### ⚖️ Model comparison and promotion gate
+Compares a Random Forest candidate with Logistic Regression. MLflow records experiments and model versions. A candidate receives the `champion` alias only when its validation top-10% lift meets the configured threshold and exceeds Logistic Regression.
 
-## Dataset
+### 🎯 Capacity-based call-list dashboard
+Upload a CSV of prospects, enter the number of available calls, review the ranked audience, and export the selected call list.
 
-This project uses Kaggle's [Bank Marketing Dataset](https://www.kaggle.com/datasets/janiobachmann/bank-marketing-dataset). It contains direct marketing campaign records from a Portuguese bank. The Kaggle CSV labels subscription as `deposit` (`yes` or `no`). During ingestion, the project renames it to the internal target column `y` used by the rest of the pipeline.
+### 🔌 Scoring API and model card
+Score customer records or CSV files through Flask endpoints. The model-card endpoint exposes evaluation and registration details.
 
-The dataset is fetched automatically by the ingestion stage and is not committed to this repository. The loader detects the semicolon-delimited Kaggle source as well as comma-, tab-, and pipe-delimited CSV files. On the first `dvc repro`, KaggleHub downloads the public dataset into `data/download/bank-marketing/` and selects the CSV containing either Kaggle's `deposit` target or the standard `y` target. The selected file is stored at `data/source/bank-full.csv` for the pipeline.
+### 🛡️ Pre-call feature controls
+The model excludes call duration and current-campaign fields that are unavailable at the intended pre-call scoring point.
 
-The records describe completed historical campaign contacts. The model is a portfolio baseline for ranking future follow-up audiences with similar customer and prior-campaign profiles. The dataset does not represent all bank customers or an experimental outreach sample, so its results may not generalize to uncontacted populations.
+## 📊 Observed evaluation
 
-Public datasets can generally be downloaded without credentials. If Kaggle requires account consent, sign in to Kaggle, accept the dataset terms, and authenticate KaggleHub once:
+In the reported run, model selection used validation data and final outcomes were measured on the separate held-out test split.
+
+| Measure | Random Forest | Logistic Regression |
+|---|---:|---:|
+| Validation average precision | 0.742 | 0.712 |
+| Validation ROC-AUC | 0.741 | 0.716 |
+| Validation Brier score | 0.203 | 0.212 |
+| Validation top-10% lift vs. random | 1.95× | 1.90× |
+
+At 10% test-set calling capacity, the Random Forest ranking contained **147 historical subscribers in 168 calls**. Random selection would reach about **79.6** subscribers on average in that test sample, corresponding to **1.85× retrospective lift**.
+
+These are retrospective results from historical campaign records. They do not establish causal campaign impact or guarantee future performance. Validate on current eligible prospects and measure incremental lift with a controlled campaign test.
+
+## ⚫ Architecture
+```
+flowchart TB
+    subgraph DATA["Data acquisition and preparation"]
+        KAGGLE["Kaggle Bank Marketing dataset"]
+        HUB["KaggleHub downloader"]
+        INGEST["DVC stage: ingest and split"]
+        SOURCE[("Local source CSV")]
+        SPLITS[("Train / validation / test splits")]
+        PREP["DVC stage: validate and preprocess"]
+
+        KAGGLE --> HUB --> INGEST
+        INGEST --> SOURCE --> SPLITS --> PREP
+    end
+
+    subgraph TRAINING["Training and evaluation"]
+        TRAIN["DVC stage: train models"]
+        RF["Random Forest candidate"]
+        LR["Logistic Regression benchmark"]
+        EVAL["DVC stage: evaluate"]
+        VALIDATION["Validation comparison"]
+        TEST["Held-out test report"]
+        GATE{"Promotion rule passed?"}
+
+        PREP --> TRAIN
+        TRAIN --> RF
+        TRAIN --> LR
+        RF --> EVAL
+        LR --> EVAL
+        EVAL --> VALIDATION
+        EVAL --> TEST
+        VALIDATION --> GATE
+    end
+
+    subgraph TRACKING["Experiment tracking and model registry"]
+        TRACKING_STORE[("MLflow tracking store")]
+        REGISTER["DVC stage: register Random Forest"]
+        CANDIDATE["candidate alias"]
+        CHAMPION["champion alias"]
+
+        RF --> TRACKING_STORE
+        EVAL --> TRACKING_STORE
+        GATE -->|Yes| REGISTER
+        GATE -->|No| CANDIDATE
+        REGISTER --> CANDIDATE
+        REGISTER --> CHAMPION
+    end
+
+    subgraph SERVING["Prospect scoring"]
+        CLIENT["Campaign planner"]
+        INPUT["CSV upload or JSON request"]
+        API["Flask scoring API"]
+        MODEL["Champion MLflow pipeline"]
+        SCORE["Subscription probabilities"]
+        RANK["Ranked list and priority bands"]
+        CAPACITY["Select call list by capacity"]
+        OUTPUT["Dashboard, CSV export, or JSON response"]
+        STATUS["Health and model-card endpoints"]
+
+        CLIENT --> INPUT --> API
+        CHAMPION --> MODEL
+        API --> MODEL --> SCORE --> RANK --> CAPACITY --> OUTPUT
+        API --> STATUS
+    end
+
+    subgraph GOVERNANCE["Pipeline control and artifacts"]
+        DVC["DVC pipeline and lockfile"]
+        REPORTS[("Evaluation and registration reports")]
+    end
+
+    DVC -. "orchestrates and tracks" .-> INGEST
+    DVC -. "orchestrates and tracks" .-> PREP
+    DVC -. "orchestrates and tracks" .-> TRAIN
+    DVC -. "orchestrates and tracks" .-> EVAL
+    DVC -. "orchestrates and tracks" .-> REGISTER
+    VALIDATION --> REPORTS
+    TEST --> REPORTS
+    REGISTER --> REPORTS
+
+    classDef data fill:#e8f3ff,stroke:#2878b5,color:#172b4d,stroke-width:1.5px
+    classDef process fill:#e9f7f3,stroke:#138a72,color:#123b35,stroke-width:1.5px
+    classDef model fill:#fff3db,stroke:#d28a00,color:#4a3500,stroke-width:1.5px
+    classDef registry fill:#f0eaff,stroke:#7652b5,color:#30204d,stroke-width:1.5px
+    classDef decision fill:#fff0ef,stroke:#c94b45,color:#54201d,stroke-width:2px
+    classDef artifact fill:#f3f5f7,stroke:#667085,color:#263238,stroke-width:1.5px
+
+    class KAGGLE,HUB,SOURCE,SPLITS,INPUT,OUTPUT data
+    class INGEST,PREP,TRAIN,EVAL,API,SCORE,RANK,CAPACITY,STATUS process
+    class RF,LR,MODEL model
+    class TRACKING_STORE,REGISTER,CANDIDATE,CHAMPION registry
+    class GATE decision
+    class DVC,REPORTS artifact
+
+## 🛠️ Technology stack
+
+| Area | Tools |
+|---|---|
+| Language and data | Python, pandas, NumPy |
+| Machine learning | scikit-learn, Random Forest, Logistic Regression |
+| Pipeline and artifacts | DVC |
+| Experiment tracking and registry | MLflow, SQLite by default |
+| API and interface | Flask, HTML, CSS, JavaScript |
+| Dataset access | KaggleHub |
+
+## ⚙️ Getting started
+
+### Prerequisites
+
+- Python 3.10 or newer
+- Git
+- Internet access for the initial Kaggle dataset download
+- Kaggle account access if Kaggle requests authentication or dataset consent
+```
+
+## 📚 Dataset
+
+DepositReach uses Kaggle's [Bank Marketing Dataset](https://www.kaggle.com/datasets/janiobachmann/bank-marketing-dataset), containing historical direct-marketing contacts from a Portuguese bank. Its target is `deposit` (`yes` or `no`); ingestion maps it to the pipeline's internal target column, `y`.
+
+On the first `dvc repro`, KaggleHub downloads the dataset into `data/download/bank-marketing/`. The ingestion stage selects the CSV with the expected target and saves it locally for the pipeline. Kaggle may require an account, dataset consent, or authentication. If prompted, sign in to Kaggle, accept the dataset terms, then authenticate once:
 
 ```bash
 python -c "import kagglehub; kagglehub.login()"
 ```
 
-You can also set `KAGGLE_API_TOKEN` in your shell. Keep tokens out of source control. Kaggle's [API documentation](https://github.com/Kaggle/kaggle-cli/blob/main/docs/README.md) describes authentication options.
+Keep Kaggle credentials out of source control. The project does not redistribute the dataset; follow Kaggle's license and terms.
 
-To force a fresh download, set `data_ingestion.refresh_dataset: true` in `params.yaml` and run `dvc repro`. Set it back to `false` after the refresh.
-
-## Quick start
-
-### 1. Set up Python and dependencies
-
-Python 3.10 or newer is recommended.
+### 1. Clone the repository and install dependencies
 
 ```bash
+git clone https://github.com/mamidikhushikareddy/DepositReach.git
+cd DepositReach
 python -m venv .venv
 ```
 
@@ -69,77 +208,71 @@ Activate the environment:
 source .venv/bin/activate
 ```
 
-Install the project requirements, including KaggleHub:
+Install the pinned project dependencies:
 
 ```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 2. Run the ML pipeline
+### 2. Run the pipeline
 
-Run from the project root:
+If Kaggle requires authentication, complete the login step in the dataset section. Then run from the repository root:
 
 ```bash
-python -m pip install --force-reinstall "SQLAlchemy<2.1"
-python -c "import sqlalchemy; print(sqlalchemy.__version__)"
 dvc repro
 ```
 
-On its first run, the ingestion stage downloads the Kaggle dataset automatically. If the CSV is already present at `data/source/bank-full.csv`, the project uses that local copy.
+DVC executes the following stages:
 
-DVC runs the following stages:
+1. Download and validate the Kaggle CSV; create stratified 70% train, 15% validation, and 15% test splits.
+2. Preprocess the data and exclude `duration`, `contact`, `day`, `month`, and `campaign` from pre-call modeling.
+3. Train a Random Forest and Logistic Regression benchmark using the same preprocessing approach.
+4. Compare validation performance, evaluate the selected model on the held-out test split, and log metrics and artifacts to MLflow.
+5. Register the candidate and assign the `champion` alias only if it passes the configured validation promotion rule.
 
-1. Load the Kaggle CSV and create stratified train/validation/test splits (70%/15%/15%).
-2. Validate the target and prepare the tabular data.
-3. Train a Random Forest candidate and Logistic Regression benchmark with consistent preprocessing; do not add class weights to this near-balanced target by default.
-4. Compare models on validation ranking performance, log test metrics and model artifacts to MLflow.
-5. Register the Random Forest candidate; promote it to `champion` only if validation top-10% lift beats both random selection and Logistic Regression.
+The pipeline writes evaluation and registration reports under `reports/` and the trained model artifact under `models/`. The dataset, generated data, local MLflow database, and model artifacts are excluded from Git.
 
-Generated evaluation and registration reports are written under `reports/`, including `business_impact.md` with measured validation comparisons and final test capacity outcomes. MLflow uses a local SQLite database (`mlflow.db`) by default so the local Model Registry is available. The trained `.joblib` bundle remains in `models/` as a reproducible local artifact; the Flask app loads the registered champion model. If the Random Forest fails the predeclared validation gate, it remains a candidate and the API reports that no champion is available.
+### 3. Inspect experiment tracking and model registration
 
-To review runs locally, start the MLflow UI in a second terminal:
+After the pipeline completes, start the local MLflow UI in a second terminal:
 
 ```bash
 mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5001
 ```
 
-Open <http://127.0.0.1:5001> for MLflow's UI.
-
-For shared tracking, configure the repository's DagsHub MLflow URL before `dvc repro` (replace the placeholders with your account and repository):
-
-```powershell
-$env:MLFLOW_TRACKING_URI = "https://dagshub.com/<username>/<repository>.mlflow"
-$env:MLFLOW_REGISTRY_URI = $env:MLFLOW_TRACKING_URI
-$env:MLFLOW_TRACKING_USERNAME = "<username>"
-$env:MLFLOW_TRACKING_PASSWORD = "<DagsHub access token>"
-dvc repro
-```
-
-Keep tokens out of source control. The default local SQLite setup requires no DagsHub account.
-
-Individual stages can also be run directly:
+Open <http://127.0.0.1:5001>. To inspect the latest registration decision in the terminal:
 
 ```bash
-python src/data/data_ingestion.py
-python src/data/data_preprocessing.py
-python src/model/model_building.py
-python src/model/model_evaluation.py
-python src/model/model_registration.py
+python scripts/model_registry_status.py
 ```
 
-## Score campaign prospects
+Local SQLite tracking requires no DagsHub account. DagsHub can be configured as a shared MLflow tracking and registry server by setting its URI and credentials in the shell; never commit access tokens.
 
-Start the Flask app after training the model:
+## 💻 Score a call list
+
+After `dvc repro` has registered a champion model, start the Flask application:
 
 ```bash
 python flask_app/app.py
 ```
 
-Open <http://127.0.0.1:5000> and upload an **unlabeled follow-up audience CSV** containing the customer profile and prior-campaign fields used by the model. Set the available call slots; the dashboard ranks prospects, summarizes the selected list, and exports the selected rows as a CSV. A file containing `y` or `deposit` is flagged as historical labeled data, since it may include records used during training.
+Open <http://127.0.0.1:5000>. Upload a CSV containing an unlabeled follow-up audience, set the number of available calls, inspect the ranked prospects, and download the selected call list.
 
-The **Held-out model evaluation** panel shows untouched test-split average precision and ROC-AUC, actual subscribers reached in the top 10% of the test ranking, and lift versus random selection. The API endpoint `GET /model-card` serves evaluation and registry information. `GET /health` checks whether the registered champion is available. Use `python scripts/model_registry_status.py` to inspect the latest promotion decision.
+Required model inputs:
 
-The API also supports JSON scoring at `POST /predict`:
+```text
+age, job, marital, education, default, balance, housing, loan,
+pdays, previous, poutcome
+```
+
+Extra columns are ignored. `y` or `deposit` labels are ignored for scoring and flagged as historical labeled data. The model also ignores `duration`.
+
+## 🔌 API
+
+### `POST /predict`
+
+Send a non-empty `customers` array with the required input fields:
 
 ```json
 {
@@ -161,58 +294,51 @@ The API also supports JSON scoring at `POST /predict`:
 }
 ```
 
-The response contains the ranked results, for example:
+The response includes a rank, subscription probability, priority band, and customer fields for each row.
 
-```json
-{
-  "count": 1,
-  "results": [
-    {
-      "rank": 1,
-      "subscription_probability": 0.31,
-      "priority": "High",
-      "customer": {"age": 36, "job": "technician"}
-    }
-  ]
-}
-```
+### Other endpoints
 
-Other endpoints:
+| Endpoint | Purpose |
+|---|---|
+| `POST /predict-file` | Score a CSV uploaded as multipart form data with the `file` field |
+| `GET /health` | Check whether the registered champion model is available |
+| `GET /model-card` | Retrieve held-out evaluation and model-registration information |
 
-- `POST /predict-file` — score an uploaded CSV using multipart form data with the key `file`.
-- `GET /model-card` — retrieve held-out performance and call-capacity evaluation results.
-- `GET /health` — check whether the trained model is available.
+## 🧠 Modeling and evaluation
 
-## Modeling approach
+- **Candidate model:** scikit-learn `RandomForestClassifier`.
+- **Benchmark:** Logistic Regression using the same train, validation, and test splits.
+- **Preprocessing:** median imputation for numeric features; most-frequent imputation and one-hot encoding for categorical features.
+- **Metrics:** average precision, ROC-AUC, Brier score, threshold metrics, confusion matrix, and top-5%, top-10%, and top-20% capacity outcomes.
+- **Promotion rule:** validation top-10% lift must meet the configured minimum and exceed Logistic Regression's lift.
+- **Model serving:** Flask loads the registered model through the MLflow `champion` alias.
 
-- **Estimator:** scikit-learn `RandomForestClassifier`; class weighting is disabled because the downloaded dataset target is not strongly imbalanced.
-- **Preprocessing:** median imputation for numeric columns, most-frequent imputation and one-hot encoding for categorical columns.
-- **Model comparison:** Random Forest candidate versus Logistic Regression on the same validation and test data; a random-selection expectation is reported at each capacity.
-- **Evaluation:** ROC-AUC, average precision, Brier score, threshold metrics, confusion matrix, and top-5%/10%/20% lift, subscriber capture, and call counts. Validation selects/promotes; test is reserved for final reporting.
-- **Priority bands:** configurable probability thresholds in `params.yaml`.
-- **Experiment tracking and registry:** MLflow logs parameters, metrics, artifacts, and the fitted pipeline. The registered model gets a `candidate` alias; a version becomes `champion` only after passing the top-decile lift gate. DagsHub hosting is optional.
+The `duration` field describes the completed phone call and is unavailable before contact. `contact`, `day`, `month`, and `campaign` also describe the completed campaign interaction, so they are excluded to avoid using information unavailable at the intended scoring time.
 
-The fields `duration`, `contact`, `day`, `month`, and `campaign` are excluded from model training. Call duration is only known after contact; contact channel, date, and current-campaign contact count describe the completed campaign record and are unavailable at the intended pre-call ranking point. The model uses customer-profile attributes and prior-campaign history.
-
-## Limitations and responsible use
-
-The Kaggle data represents historical campaigns and does not include a year field for a clean chronological split. The stratified validation/test split makes a reproducible comparison but does not demonstrate future-period performance. If you upload the full labeled Kaggle CSV to the scoring page, some rows may have been used for training; the page warns about this and such scores must not be presented as prospective campaign results.
-
-The sum of scores in a selected call list is a probability-based estimate, not a guaranteed number of subscribers; calibration should be checked before using it as an operational forecast. The test-set lift is retrospective association, not causal impact. Select thresholds according to campaign capacity, run a controlled campaign test, and review errors across relevant customer groups before using scores to allocate attention.
-
-## Repository structure
+## 📂 Project structure
 
 ```text
-src/data/       Data ingestion and validation
-src/model/      Random Forest training, evaluation, MLflow tracking and registration
-flask_app/      Prediction API and CSV upload route
-frontend/       Campaign scoring dashboard
-notebooks/      Model evaluation and business experiment guide
-data/           Local dataset and pipeline intermediates
-models/         Trained model bundle
-reports/        Business impact summary, held-out metrics, confusion matrix and registry status
+.
+├── data/                 Dataset instructions and local pipeline data
+├── flask_app/            Flask scoring API and CSV upload route
+├── frontend/             Campaign scoring dashboard
+├── notebooks/            Experiment and business interpretation guide
+├── reports/              Generated evaluation and registration reports
+├── scripts/              Model registry status helper
+├── src/data/             Kaggle ingestion, splitting, validation, preprocessing
+├── src/model/            Model building, evaluation, MLflow utilities, registration
+├── dvc.yaml              Reproducible pipeline stages
+├── dvc.lock              Resolved pipeline dependency and parameter state
+├── params.yaml           Data, model, evaluation, and promotion settings
+└── requirements.txt      Python dependencies
 ```
 
-## Technology stack
+---
 
-Python · pandas · scikit-learn · DVC · MLflow · Flask · HTML · CSS · JavaScript
+<div align="center">
+
+### 📞 DepositReach
+
+*Rank prospects. Plan capacity. Measure what the historical data supports.*
+
+</div>
